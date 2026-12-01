@@ -695,7 +695,6 @@ export function ClienteFormDialog({
         cepClean.length === 8
           ? await buscarCepViaCep(form.secundarioCep || "")
           : await buscarCepPorEnderecoViaCep({
-              cep: form.secundarioCep,
               uf: "PR",
               cidade: form.secundarioCidade,
               bairro: form.secundarioBairro,

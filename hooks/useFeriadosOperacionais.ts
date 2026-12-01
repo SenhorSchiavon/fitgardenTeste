@@ -56,7 +56,7 @@ export function useFeriadosOperacionais() {
     try {
       const feriadosNormalizados = lista
         .map(normalizarFeriado)
-        .filter(Boolean)
+        .filter((feriado): feriado is FeriadoOperacional => feriado !== null)
         .sort(ordenarFeriados) as FeriadoOperacional[];
       const response = await apiFetch(`${API_URL}/feriados-operacionais`, {
         method: "PUT",

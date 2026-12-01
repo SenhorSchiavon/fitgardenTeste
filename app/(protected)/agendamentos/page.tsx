@@ -85,6 +85,7 @@ import dynamic from "next/dynamic";
 import { RetiradaAgendamento } from "@/components/retirada-agendamento";
 import { HistoricoRetiradas } from "@/components/historico-retiradas";
 const MapaAgendamentos = dynamic(() => import("@/components/mapa-agendamentos"), { ssr: false, loading: () => <p>Preparando mapa…</p> });
+import { MercadoPagoPedido } from "@/components/mercadopago-pedido";
 import { PixAgendamento } from "@/components/pix-agendamento";
 import { gerarPixAgendamento, mensagemPixAgendamento } from "@/lib/pix-agendamento";
 type Agendamento = {
@@ -188,6 +189,14 @@ function temPixPendente(ag?: Agendamento | null) {
   if (!ag) return false;
   const pagamentos = ag._raw?.pedido?.pagamentos || ag.pagamentos || ag._raw?.pagamentos || [];
   return pagamentos.some((p: any) => p.forma === "PIX" && p.status === "PENDENTE" && Number(p.valor) > 0);
+}
+
+function temLinkPendente(ag?: Agendamento | null) {
+  const pagamentos = ag?._raw?.pedido?.pagamentos || ag?.pagamentos || ag?._raw?.pagamentos || [];
+  return pagamentos.some((p: any) => p.forma === "LINK" && p.status === "PENDENTE" && Number(p.valor) > 0);
+}
+function pedidoIdMercadoPago(ag: Agendamento) {
+  return Number(ag._raw?.pedidoId ?? ag.pedidoId ?? ag._raw?.pedido?.id);
 }
 
 const ROTAS_ENTREGA = [
@@ -2183,6 +2192,7 @@ export default function Agendamentos() {
 
                                   <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                                     <div className="flex items-center gap-1.5">
+                                      {temLinkPendente(agendamento) && <MercadoPagoPedido compacto pedidoId={pedidoIdMercadoPago(agendamento)} />}
                                       {temPixPendente(agendamento) && <PixAgendamento
                                         compacto
                                         agendamentoId={Number(agendamento._raw?.agendamentoId ?? agendamento.agendamentoId ?? agendamento._raw?.id ?? agendamento.id)}
@@ -2388,6 +2398,7 @@ export default function Agendamentos() {
                         R$ {calcularTotalExibidoAgendamento(agendamentoSelecionado || {}).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                       </span>
                     </div>
+                    {temLinkPendente(agendamentoSelecionado) && agendamentoSelecionado && <MercadoPagoPedido key={`mp-${agendamentoSelecionado.id}`} pedidoId={pedidoIdMercadoPago(agendamentoSelecionado)} />}
                     {temPixPendente(agendamentoSelecionado) && agendamentoSelecionado && <PixAgendamento key={agendamentoSelecionado.id} agendamentoId={Number(agendamentoSelecionado._raw?.agendamentoId ?? agendamentoSelecionado.agendamentoId ?? agendamentoSelecionado._raw?.id ?? agendamentoSelecionado.id)} />}
                     {agendamentoSelecionado?.formaPagamento === "DINHEIRO" && (
                       <div className="flex justify-between items-center border-t border-dashed border-slate-100 pt-3">

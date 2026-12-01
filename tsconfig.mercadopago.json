@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false
+  },
+  "include": [
+    "next-env.d.ts",
+    "app/(protected)/mercadopago/page.tsx",
+    "components/mercadopago-pedido.tsx",
+    "lib/mercadopago.ts",
+    "app/(protected)/agendamentos/page.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next"
+  ]
+}
