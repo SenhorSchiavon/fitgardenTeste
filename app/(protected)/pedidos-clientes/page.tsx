@@ -98,25 +98,17 @@ export default function PedidosClientesPage() {
   useEffect(() => { carregar(); }, [carregar]);
 
   const totalMarmitas = (pedido: PedidoPublico) => {
-    if (Array.isArray(pedido.itens?.congeladas) && pedido.itens.congeladas.length > 0) {
-      return pedido.itens.congeladas.reduce((total, item) => total + Number(item.quantidade || 0), 0);
-    }
-    if (Array.isArray(pedido.itens?.salgados) && pedido.itens.salgados.length > 0) {
-      return pedido.itens.salgados.reduce((total, item) => total + Number(item.quantidade || 0), 0);
-    }
-    return (pedido.itens?.escolhas || []).reduce((total, item) => total + Number(item.quantidade || 0), 0);
+    return [...(pedido.itens?.escolhas || []), ...(pedido.itens?.congeladas || []), ...(pedido.itens?.salgados || [])]
+      .reduce((total, item) => total + Number(item.quantidade || 0), 0);
   };
   const rotuloItens = (pedido: PedidoPublico) =>
-    Array.isArray(pedido.itens?.salgados) && pedido.itens.salgados.length > 0 ? "salgados" : "marmitas";
+    pedido.itens?.salgados?.length ? pedido.itens?.escolhas?.length || pedido.itens?.congeladas?.length ? "itens" : "salgados" : "marmitas";
 
   const iniciarAgendamento = (pedido: PedidoPublico) => {
     const personalizada = pedido.itens?.personalizada || {};
     const customizado = pedido.tamanhoLabel === "PERSONALIZADO";
-    const ehCongeladas = Array.isArray(pedido.itens?.congeladas) && pedido.itens.congeladas.length > 0;
-    const ehSalgados = Array.isArray(pedido.itens?.salgados) && pedido.itens.salgados.length > 0;
-
-    const itensAgendamento = ehSalgados
-      ? (pedido.itens.salgados || []).map((item) => ({
+    const itensAgendamento = [
+      ...(pedido.itens.salgados || []).map((item) => ({
           grupoPedido: `pedido-publico:${pedido.id}:salgado:${item.salgadoId}`,
           tipoItem: "SALGADO",
           salgadoId: item.salgadoId,
@@ -124,9 +116,8 @@ export default function PedidosClientesPage() {
           quantidade: item.quantidade,
           valor: Number(item.preco || 0) * Number(item.quantidade || 0),
           destinatarioNome: pedido.nome,
-        }))
-      : ehCongeladas
-      ? (pedido.itens.congeladas || []).map((item) => ({
+        })),
+      ...(pedido.itens.congeladas || []).map((item) => ({
           grupoPedido: `pedido-publico:${pedido.id}:congeladas:${pedido.nome}:${item.tamanhoGramas}`,
           tipoItem: "CONGELADA",
           congeladaId: item.congeladaId,
@@ -134,8 +125,8 @@ export default function PedidosClientesPage() {
           quantidade: item.quantidade,
           tamanhoLabel: `${item.tamanhoGramas}g`,
           destinatarioNome: pedido.nome,
-        }))
-      : (pedido.itens?.escolhas || []).map((item) => ({
+        })),
+      ...(pedido.itens?.escolhas || []).map((item) => ({
           grupoPedido: `pedido-publico:${pedido.id}:tamanho:${customizado ? "personalizado" : pedido.tamanhoId || pedido.tamanhoLabel}`,
           tipoItem: customizado ? "PERSONALIZADA" : "PADRAO",
           opcaoId: item.opcaoId,
@@ -151,7 +142,8 @@ export default function PedidosClientesPage() {
           proteinaGramas: Number(personalizada.proteinaGramas || 0),
           feijaoGramas: Number(personalizada.feijaoGramas || 0),
           legumeGramas: Number(personalizada.legumeGramas || 0),
-        }));
+        })),
+    ];
 
     let salgadosBlackFriday;
     try {
@@ -288,22 +280,20 @@ export default function PedidosClientesPage() {
             <div className="grid gap-3 rounded-md bg-slate-50 p-4 sm:grid-cols-2"><div><p className="text-xs text-muted-foreground">Telefone</p><p className="font-medium">{selecionado.telefone}</p></div><div><p className="text-xs text-muted-foreground">Cliente no sistema</p><p className="font-medium">{selecionado.cliente?.nome || "Não encontrado — selecione ou cadastre no agendamento"}</p></div></div>
             {!selecionado.cliente && selecionado.status === "PENDENTE" ? <Button variant="outline" className="w-full border-emerald-300 text-emerald-700 hover:bg-emerald-50" onClick={() => abrirCadastroCliente(selecionado)}><UserPlus className="mr-2 h-4 w-4" />Cadastrar cliente com os dados deste pedido</Button> : null}
             <div className="divide-y rounded-md border">
-              {Array.isArray(selecionado.itens?.salgados) && selecionado.itens.salgados.length > 0
-                ? selecionado.itens.salgados.map((item) => (
-                    <div key={item.salgadoId} className="flex justify-between p-3">
+              {(selecionado.itens?.salgados || []).map((item) => (
+                    <div key={`salgado:${item.salgadoId}`} className="flex justify-between p-3">
                       <span>{item.nome}</span>
                       <strong>{item.quantidade}x</strong>
                     </div>
-                  ))
-                : Array.isArray(selecionado.itens?.congeladas) && selecionado.itens.congeladas.length > 0
-                ? selecionado.itens.congeladas.map((item) => (
-                    <div key={item.congeladaId} className="flex justify-between p-3">
+                  ))}
+              {(selecionado.itens?.congeladas || []).map((item) => (
+                    <div key={`congelada:${item.congeladaId}`} className="flex justify-between p-3">
                       <span>{item.nome} ({item.tamanhoGramas}g)</span>
                       <strong>{item.quantidade}x</strong>
                     </div>
-                  ))
-                : (selecionado.itens?.escolhas || []).map((item) => (
-                    <div key={item.opcaoId} className="flex justify-between p-3">
+                  ))}
+              {(selecionado.itens?.escolhas || []).map((item) => (
+                    <div key={`opcao:${item.opcaoId}`} className="flex justify-between p-3">
                       <span>
                         {item.nome}
                         {item.adicionarFeijao ? " + feijão" : ""}

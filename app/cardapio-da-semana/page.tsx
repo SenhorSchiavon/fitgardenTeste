@@ -1,5 +1,7 @@
 "use client";
 
+import { isAdicionalAvulso } from "@/lib/classificacao-salgados";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, ClipboardList, Leaf, MessageCircle, Minus, Plus, Send, ShoppingBasket, Soup, Star, User, Utensils } from "lucide-react";
 
@@ -134,7 +136,7 @@ export default function CardapioDaSemanaPage() {
 
   const [quantidadesSalgados, setQuantidadesSalgados] = useState<Record<string, number>>({});
   const totalSalgados = Object.values(quantidadesSalgados).reduce((soma, quantidade) => soma + quantidade, 0);
-  const salgadosDisponiveis = (cardapio?.salgados || []).filter((item) => item.quantidade > 0);
+  const salgadosDisponiveis = (cardapio?.salgados || []).filter((item) => item.quantidade > 0 && !isAdicionalAvulso(item.nome));
   const [blackFriday, setBlackFriday] = useState<Record<string, number>>({});
   const totalPacotes = Object.values(blackFriday).reduce((soma, quantidade) => soma + quantidade, 0);
 

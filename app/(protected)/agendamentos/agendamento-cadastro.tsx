@@ -3,6 +3,7 @@
 import { ratearEntregaPorPedido } from "@/lib/rateio-entrega";
 
 import { grupoSalgadoBlackFriday, ratearTotalBlackFriday, resolverSalgadosBlackFriday } from "@/lib/black-friday-salgados";
+import { isAdicionalAvulso } from "@/lib/classificacao-salgados";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ptBR } from "date-fns/locale";
 import Link from "next/link";
@@ -1739,7 +1740,8 @@ export function NovoAgendamentoNovoLayout({
   ]);
 
   const itensComPrecoBruto = useMemo(() => {
-    const unidadesSalgadosComuns = itens.filter(item => item.tipoItem === "SALGADO" && !item.groupId?.includes(":black-friday:"))
+    const nomeSalgado = (item: NovoPedidoItem) => salgados.find((salgado) => String(salgado.id) === String(item.salgadoId))?.nome || item.salgadoNome;
+    const unidadesSalgadosComuns = itens.filter(item => item.tipoItem === "SALGADO" && !item.groupId?.includes(":black-friday:") && !isAdicionalAvulso(nomeSalgado(item)))
       .reduce((total, item) => total + Number(item.quantidade), 0);
     const regraSalgado = regras
       .filter((r) => r.tipo === "VOLUME_SALGADOS" && unidadesSalgadosComuns >= Number(r.limite))
@@ -1750,7 +1752,9 @@ export function NovoAgendamentoNovoLayout({
       if (item.tipoItem === "SALGADO") {
         return {
           ...item,
-          precoUnit: !item.groupId?.includes(":black-friday:") && precoSalgadoVolume != null ? precoSalgadoVolume : Number(item.precoUnit || 0),
+          precoUnit: isAdicionalAvulso(nomeSalgado(item))
+            ? Number(salgados.find((salgado) => String(salgado.id) === String(item.salgadoId))?.preco ?? item.precoUnit ?? 0)
+            : !item.groupId?.includes(":black-friday:") && precoSalgadoVolume != null ? precoSalgadoVolume : Number(item.precoUnit || 0),
         };
       }
 
@@ -1785,7 +1789,7 @@ export function NovoAgendamentoNovoLayout({
           Number(precoFaixa || 0) + adicionalTrocas,
       };
     });
-  }, [itens, tamanhos, congeladas, totalMarmitas, totalSalgados, regras]);
+  }, [itens, tamanhos, congeladas, salgados, totalMarmitas, totalSalgados, regras]);
 
   const itensComPrecoFinal = useMemo(() => {
     return itensComPrecoBruto.map((item) => {

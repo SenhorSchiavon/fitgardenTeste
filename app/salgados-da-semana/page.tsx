@@ -1,5 +1,7 @@
 "use client";
 
+import { isAdicionalAvulso } from "@/lib/classificacao-salgados";
+
 import { Minus, Plus, Send, ShoppingBasket, Cookie } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +46,7 @@ export default function SalgadosDaSemanaPage() {
       .catch((e) => setErro(e?.message || "Erro ao carregar salgados."));
   }, []);
 
-  const salgadosVisiveis = useMemo(() => (dados?.salgados || []).filter((item) => item.quantidade > 0), [dados]);
+  const salgadosVisiveis = useMemo(() => (dados?.salgados || []).filter((item) => item.quantidade > 0 && !isAdicionalAvulso(item.nome)), [dados]);
   const total = useMemo(() => Object.values(quantidades).reduce((soma, quantidade) => soma + Number(quantidade || 0), 0), [quantidades]);
 
   function alterar(item: SalgadoPublico, delta: number) {
@@ -56,7 +58,7 @@ export default function SalgadosDaSemanaPage() {
 
   async function enviar() {
     if (!dados || !total || !nome.trim() || !telefone.trim()) return;
-    const itens = dados.salgados
+    const itens = salgadosVisiveis
       .filter((item) => Number(quantidades[item.id] || 0) > 0)
       .map((item) => ({ salgadoId: Number(item.id), quantidade: Number(quantidades[item.id]), nome: item.nome }));
     const whatsappWindow = isMobileWhatsAppDevice() ? null : window.open("about:blank", "_blank");
