@@ -21,6 +21,7 @@ type OpcaoPublica = {
 };
 
 type CardapioPublico = {
+  salgados?: { id: string; nome: string; preco: number; quantidade: number }[];
   id: number;
   nome: string;
   codigo: string;
@@ -131,6 +132,9 @@ export default function CardapioDaSemanaPage() {
     legumeGramas: "",
   });
 
+  const [quantidadesSalgados, setQuantidadesSalgados] = useState<Record<string, number>>({});
+  const totalSalgados = Object.values(quantidadesSalgados).reduce((soma, quantidade) => soma + quantidade, 0);
+  const salgadosDisponiveis = (cardapio?.salgados || []).filter((item) => item.quantidade > 0);
   const [blackFriday, setBlackFriday] = useState<Record<string, number>>({});
   const totalPacotes = Object.values(blackFriday).reduce((soma, quantidade) => soma + quantidade, 0);
 
@@ -264,7 +268,7 @@ export default function CardapioDaSemanaPage() {
     }
   }
 
-  const podeContinuar = total > 0 ? !!tamanhoSelecionado : totalPacotes > 0;
+  const podeContinuar = total > 0 ? !!tamanhoSelecionado : totalPacotes > 0 || totalSalgados > 0;
 
   function enviarPedido() {
     if (!podeContinuar) return;
@@ -296,6 +300,9 @@ export default function CardapioDaSemanaPage() {
           tamanhoLabel: total > 0 ? tamanhoSelecionado : undefined,
           personalizada: personalizadaSanitizada,
           blackFriday,
+          salgados: salgadosDisponiveis
+            .filter((item) => (quantidadesSalgados[item.id] || 0) > 0)
+            .map((item) => ({ salgadoId: Number(item.id), quantidade: quantidadesSalgados[item.id] })),
           itens: opcoes
             .map((opcao) => ({
               opcaoId: Number(opcao.id),
@@ -481,6 +488,33 @@ export default function CardapioDaSemanaPage() {
                   </div>
                 </Card>
               )}
+              {salgadosDisponiveis.length > 0 && (
+                <Card className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+                  <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-3">
+                    <ShoppingBasket aria-hidden="true" className="h-6 w-6 text-amber-700" />
+                    <h2 className="text-lg font-black uppercase tracking-tight text-amber-800">Salgados</h2>
+                  </div>
+                  <div className="divide-y">
+                    {salgadosDisponiveis.map((item, index) => {
+                      const quantidade = quantidadesSalgados[item.id] || 0;
+                      return (
+                        <div key={item.id} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[42px_minmax(0,1fr)_120px] sm:items-center sm:px-4">
+                          <Badge variant="secondary" className="h-7 w-fit justify-center rounded-lg bg-amber-100 font-black text-amber-800 sm:w-auto">{index + 1}</Badge>
+                          <div className="min-w-0">
+                            <p className="text-sm font-black uppercase text-[#14332f]">{item.nome}</p>
+                            <p className="text-xs text-[#60746f]">R$ {Number(item.preco).toFixed(2).replace(".", ",")} por unidade</p>
+                          </div>
+                          <div className="ml-auto flex items-center overflow-hidden rounded-xl border bg-white text-[#14332f]">
+                            <output className="min-w-8 text-center text-sm font-black" aria-label={`Quantidade de ${item.nome}`}>{quantidade}</output>
+                            <button type="button" aria-label={`Remover ${item.nome}`} disabled={!quantidade} className="grid h-11 w-11 place-items-center border-l hover:bg-amber-50 disabled:opacity-40" onClick={() => setQuantidadesSalgados((atual) => ({ ...atual, [item.id]: Math.max(0, (atual[item.id] || 0) - 1) }))}><Minus className="h-4 w-4" /></button>
+                            <button type="button" aria-label={`Adicionar ${item.nome}`} disabled={quantidade >= item.quantidade} className="grid h-11 w-11 place-items-center border-l hover:bg-amber-50 disabled:opacity-40" onClick={() => setQuantidadesSalgados((atual) => ({ ...atual, [item.id]: Math.min(item.quantidade, (atual[item.id] || 0) + 1) }))}><Plus className="h-4 w-4" /></button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Card>
+              )}
               {grupos.map((grupo) => {
                 const style = categoryStyle(grupo.categoria);
                 const Icon = style.icon;
@@ -553,7 +587,7 @@ export default function CardapioDaSemanaPage() {
                   <ShoppingBasket className="h-6 w-6 shrink-0" />
                   <div className="flex items-baseline gap-2 leading-tight sm:block">
                     <p className="text-xs font-bold uppercase tracking-wide text-[#60746f]">Seu pedido</p>
-                    <p className="font-black">{total > 0 || totalPacotes === 0 ? <><span className="text-2xl text-[#b85b36]">{total}</span> marmita(s)</> : null}{totalPacotes > 0 && `${total > 0 ? " + " : ""}${totalPacotes} pacote(s) de salgados`}</p>
+                    <p className="font-black">{total > 0 || (totalPacotes === 0 && totalSalgados === 0) ? <><span className="text-2xl text-[#b85b36]">{total}</span> marmita(s)</> : null}{totalSalgados > 0 && `${total > 0 ? " + " : ""}${totalSalgados} salgado(s)`}{totalPacotes > 0 && `${total > 0 || totalSalgados > 0 ? " + " : ""}${totalPacotes} pacote(s) de salgados`}</p>
                   </div>
                 </div>
                 <Button
@@ -576,7 +610,7 @@ export default function CardapioDaSemanaPage() {
                   Legumes adicionais: {totalLegumesOpcional} unidade(s) (+R$2 cada)
                 </p>
               ) : null}
-              {total + totalPacotes > 0 ? (
+              {total + totalPacotes + totalSalgados > 0 ? (
                 <p className="mt-2 text-center text-xs font-black uppercase tracking-wide text-[#b85b36]">
                   Atenção: seu pedido ainda não foi enviado
                 </p>
@@ -630,7 +664,7 @@ export default function CardapioDaSemanaPage() {
                 </Button>
               </div>
 
-              {total > 0 && (!nome.trim() || !telefone.trim()) ? (
+              {(total + totalPacotes + totalSalgados) > 0 && (!nome.trim() || !telefone.trim()) ? (
                 <p className="mt-3 text-center text-sm font-bold text-[#b85b36]">
                   Preencha nome e telefone para liberar o botão de envio.
                 </p>

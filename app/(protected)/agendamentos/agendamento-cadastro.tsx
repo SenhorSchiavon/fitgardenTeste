@@ -3656,7 +3656,31 @@ export function NovoAgendamentoNovoLayout({
       toast.error("Não foi possível importar os salgados", { description: (erro as Error).message });
       return;
     }
-    const importados = [...importadosCongeladas, ...importadosMarmitas, ...importadosSalgados];
+    const importadosSalgadosNormais: NovoPedidoItem[] = (pedido.itens?.salgados || []).map((item: any) => ({
+      ...formItem,
+      id: uid(),
+      groupId: `pedido-publico:${pedido.id}:salgados`,
+      tipoItem: "SALGADO",
+      destinatarioNome: nomeImportado,
+      salgadoId: String(item.salgadoId),
+      salgadoNome: item.nome || salgados.find((salgado) => String(salgado.id) === String(item.salgadoId))?.nome || "Salgado",
+      quantidade: Number(item.quantidade),
+      precoUnit: Number(item.preco || 0),
+      opcaoId: "",
+      opcaoNome: "",
+      congeladaId: "",
+      congeladaNome: "",
+      tamanhoId: "",
+      tamanhoLabel: "Salgado",
+      usarPlano: false,
+      incluirRateioEntrega: true,
+      voucher: false,
+      adicionarFeijao: false,
+      adicionarPure: false,
+      adicionarLegumes: false,
+      adicionarArroz: false,
+    }));
+    const importados = [...importadosCongeladas, ...importadosMarmitas, ...importadosSalgados, ...importadosSalgadosNormais];
     setItens((prev) => [...prev, ...importados]);
     setItensImportadosAguardandoPlano(importados.map((item) => item.id));
     const itemSemCarboidratoComAdicao = importados.find((itemImportado) => {
@@ -6542,7 +6566,10 @@ export function NovoAgendamentoNovoLayout({
               <div key={pedido.id} className={cn("space-y-3 rounded-lg border p-3", importado && "border-emerald-300 bg-emerald-50 opacity-70")}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0"><p className="font-bold">Pedido #{pedido.id} · {pedido.tamanhoLabel}</p><p className="truncate text-sm font-medium">{pedido.nome || "Sem nome"} · {pedido.telefone || "Sem telefone"}</p><p className="text-xs text-muted-foreground">{new Date(pedido.createdAt).toLocaleString("pt-BR")}</p></div>
-                  <Badge>{importado ? "Importado" : `${([...(pedido.itens?.escolhas || []), ...(pedido.itens?.congeladas || [])]).reduce((acc: number, item: any) => acc + Number(item.quantidade || 0), 0)} marmitas`}</Badge>
+                  <Badge>{importado ? "Importado" : [
+                    `${([...(pedido.itens?.escolhas || []), ...(pedido.itens?.congeladas || [])]).reduce((acc: number, item: any) => acc + Number(item.quantidade || 0), 0)} marmitas`,
+                    pedido.itens?.salgados?.length ? `${pedido.itens.salgados.reduce((acc: number, item: any) => acc + Number(item.quantidade || 0), 0)} salgados` : "",
+                  ].filter(Boolean).join(" + ")}</Badge>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                   <div className="space-y-1">
