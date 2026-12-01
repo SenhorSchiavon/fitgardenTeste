@@ -332,6 +332,7 @@ function normalizarTelefoneComparacao(value?: string | null) {
 }
 
 type EnderecoClienteOption = NonNullable<ClienteOption["enderecos"]>[number];
+const ENDERECO_SALVO_ID = "endereco-salvo-agendamento";
 
 function formatEnderecoCliente(e?: EnderecoClienteOption | null) {
   if (!e) return "";
@@ -776,8 +777,10 @@ export function NovoAgendamentoNovoLayout({
   );
 
   const enderecoSelecionado = useMemo(
-    () => enderecosDisponiveis.find((e) => String(e.id ?? "0") === enderecoSelecionadoId) || null,
-    [enderecosDisponiveis, enderecoSelecionadoId],
+    () => (enderecoSelecionadoId === ENDERECO_SALVO_ID
+      ? enderecosDisponiveis.find((e) => formatEnderecoCliente(e).trim().toLocaleLowerCase("pt-BR") === endereco.trim().toLocaleLowerCase("pt-BR"))
+      : enderecosDisponiveis.find((e) => String(e.id ?? "0") === enderecoSelecionadoId)) || null,
+    [enderecosDisponiveis, enderecoSelecionadoId, endereco],
   );
 
   const clienteFormInitialValue = useMemo(() => {
@@ -901,6 +904,8 @@ export function NovoAgendamentoNovoLayout({
       setHorario({ inicio: inicio || "13:00", fim: fim || "14:00" });
       
       setEndereco(initialData.endereco || "");
+      setEnderecoSelecionadoId(initialData.endereco ? ENDERECO_SALVO_ID : "");
+      setValorTaxa(Number(initialData.valorTaxa ?? initialData.pedido?.valorTaxa ?? 0));
       setObservacoesPedido(initialData.observacoes || "");
       setPrecisaTroco(!!(initialData.precisaTroco ?? initialData.pedido?.precisaTroco));
       setTrocoPara(Number(initialData.trocoPara ?? initialData.pedido?.trocoPara ?? 0));
@@ -1143,7 +1148,10 @@ export function NovoAgendamentoNovoLayout({
   }, [open, initialData, clienteId, ehEntrega, saldoEntregasPlano]);
 
   useEffect(() => {
-    if (!clienteSelecionado || !ehEntrega) return;
+    if (!open || !clienteSelecionado || !ehEntrega) return;
+    // O cadastro pode estar em cache ou ter sido alterado depois do pedido.
+    // Durante a edição, somente a escolha explícita nos radios muda o destino.
+    if (initialData) return;
     const principal = enderecosDisponiveis.find((e) => e.principal) || enderecosDisponiveis[0];
     if (!principal) {
       setEndereco("");
@@ -1151,7 +1159,6 @@ export function NovoAgendamentoNovoLayout({
       return;
     }
 
-    const principalId = String(principal.id ?? "0");
     if (!enderecoSelecionadoId) {
       const enderecoNormalizado = endereco.trim().toLocaleLowerCase("pt-BR");
       const enderecoSalvo = enderecosDisponiveis.find(
@@ -1165,13 +1172,17 @@ export function NovoAgendamentoNovoLayout({
 
     const selected = enderecosDisponiveis.find((e) => String(e.id ?? "0") === enderecoSelecionadoId);
     if (selected) setEndereco(formatEnderecoCliente(selected));
-  }, [clienteSelecionado, ehEntrega, enderecosDisponiveis, enderecoSelecionadoId]);
+  }, [open, initialData, clienteId, clienteSelecionado, ehEntrega, enderecosDisponiveis, enderecoSelecionadoId]);
 
   // Estimativa de taxa de entrega
   useEffect(() => {
     let ativo = true;
 
     async function updateTaxa() {
+      if (initialData && enderecoSelecionadoId === ENDERECO_SALVO_ID && !enderecoSelecionado) {
+        setValorTaxa(Number(initialData.valorTaxa ?? initialData.pedido?.valorTaxa ?? 0));
+        return;
+      }
       if (!ehEntrega || !clienteId || !endereco.trim()) {
         setValorTaxa(0);
         setTaxaFixaCidade(false);
@@ -1204,7 +1215,7 @@ export function NovoAgendamentoNovoLayout({
     return () => {
       ativo = false;
     };
-  }, [clienteId, ehEntrega, endereco, enderecoSelecionado, estimarTaxaEntrega]);
+  }, [initialData, enderecoSelecionadoId, clienteId, ehEntrega, endereco, enderecoSelecionado, estimarTaxaEntrega]);
 
   // A compra de taxinhas do plano usa a taxa estimada do endereço principal,
   // mesmo quando o agendamento atual é retirada ou ainda não teve o tipo definido.
@@ -3430,6 +3441,7 @@ export function NovoAgendamentoNovoLayout({
       return;
     }
     const payload: any = {
+      ...(initialData ? { enderecoOriginal: initialData.endereco ?? "" } : {}),
       orcamentoResumo: {
         clienteNome: clienteSelecionado?.nome || dadosClientePedidoImportado?.nome || "Cliente",
         subtotal: subtotalPedido,
@@ -4534,16 +4546,26 @@ export function NovoAgendamentoNovoLayout({
                   {ehEntrega ? (
                     <div className="space-y-2">
                       <Label>Endereço</Label>
-                      {enderecosDisponiveis.length > 0 ? (
+                      {enderecosDisponiveis.length > 0 || (initialData && initialData.endereco) ? (
                         <RadioGroup
                           value={enderecoSelecionadoId}
                           onValueChange={(value) => {
                             setEnderecoSelecionadoId(value);
+                            if (value === ENDERECO_SALVO_ID) {
+                              setEndereco(initialData?.endereco || "");
+                              return;
+                            }
                             const selected = enderecosDisponiveis.find((e) => String(e.id ?? "0") === value);
                             setEndereco(formatEnderecoCliente(selected));
                           }}
                           className="space-y-2"
                         >
+                          {initialData?.endereco && (
+                            <Label htmlFor="endereco-salvo-agendamento" className="flex cursor-pointer items-start gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm">
+                              <RadioGroupItem value={ENDERECO_SALVO_ID} id="endereco-salvo-agendamento" className="mt-1" />
+                              <span><span className="block font-semibold">Endereço salvo neste agendamento</span><span>{initialData.endereco}</span></span>
+                            </Label>
+                          )}
                           {enderecosDisponiveis.map((end, index) => {
                             const value = String(end.id ?? index);
                             return (
