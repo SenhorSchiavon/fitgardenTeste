@@ -903,8 +903,9 @@ export function NovoAgendamentoNovoLayout({
       const [inicio, fim] = faixa.includes("-") ? faixa.split("-") : [faixa, "14:00"];
       setHorario({ inicio: inicio || "13:00", fim: fim || "14:00" });
       
-      setEndereco(initialData.endereco || "");
-      setEnderecoSelecionadoId(initialData.endereco ? ENDERECO_SALVO_ID : "");
+      const enderecoInicialSalvo = initialData.endereco === "NAO_DEFINIR" ? "" : initialData.endereco || "";
+      setEndereco(enderecoInicialSalvo);
+      setEnderecoSelecionadoId(enderecoInicialSalvo ? ENDERECO_SALVO_ID : "");
       setValorTaxa(Number(initialData.valorTaxa ?? initialData.pedido?.valorTaxa ?? 0));
       setObservacoesPedido(initialData.observacoes || "");
       setPrecisaTroco(!!(initialData.precisaTroco ?? initialData.pedido?.precisaTroco));
@@ -1151,7 +1152,7 @@ export function NovoAgendamentoNovoLayout({
     if (!open || !clienteSelecionado || !ehEntrega) return;
     // O cadastro pode estar em cache ou ter sido alterado depois do pedido.
     // Durante a edição, somente a escolha explícita nos radios muda o destino.
-    if (initialData) return;
+    if (initialData?.endereco && initialData.endereco !== "NAO_DEFINIR") return;
     const principal = enderecosDisponiveis.find((e) => e.principal) || enderecosDisponiveis[0];
     if (!principal) {
       setEndereco("");
@@ -4546,7 +4547,7 @@ export function NovoAgendamentoNovoLayout({
                   {ehEntrega ? (
                     <div className="space-y-2">
                       <Label>Endereço</Label>
-                      {enderecosDisponiveis.length > 0 || (initialData && initialData.endereco) ? (
+                      {enderecosDisponiveis.length > 0 || (initialData?.endereco && initialData.endereco !== "NAO_DEFINIR") ? (
                         <RadioGroup
                           value={enderecoSelecionadoId}
                           onValueChange={(value) => {
@@ -4560,7 +4561,7 @@ export function NovoAgendamentoNovoLayout({
                           }}
                           className="space-y-2"
                         >
-                          {initialData?.endereco && (
+                          {initialData?.endereco && initialData.endereco !== "NAO_DEFINIR" && (
                             <Label htmlFor="endereco-salvo-agendamento" className="flex cursor-pointer items-start gap-3 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm">
                               <RadioGroupItem value={ENDERECO_SALVO_ID} id="endereco-salvo-agendamento" className="mt-1" />
                               <span><span className="block font-semibold">Endereço salvo neste agendamento</span><span>{initialData.endereco}</span></span>
