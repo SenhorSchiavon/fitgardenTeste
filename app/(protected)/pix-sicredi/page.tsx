@@ -196,13 +196,13 @@ function VincularDialog({ recebido, onClose, onSuccess }: { recebido: Recebido; 
   const [erro, setErro] = useState("");
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setErro(""); setSelecionado(null); setCandidatos([]);
-    const params = new URLSearchParams({ valor: Number(recebido.valor).toFixed(2), busca: filtro, pagina: String(pagina) });
+    const params = new URLSearchParams({ valor: Number(recebido.valor).toFixed(2), busca: filtro, pagina: String(pagina), recebidoEm: recebido.horario });
     request<{ pagamentos: Pagamento[]; paginas: number }>(`/candidatos?${params}`, undefined, controller.signal)
       .then(result => { setCandidatos(result.pagamentos); setPaginas(result.paginas); })
       .catch(error => { if (!controller.signal.aborted) setErro(message(error)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [recebido.valor, filtro, pagina]);
+  }, [recebido.valor, recebido.horario, filtro, pagina]);
   async function vincular(substituir = false) {
     if (!selecionado) return;
     if (!substituir && selecionado.pixTxid && selecionado.pixTxid !== (recebido.txid && recebido.txid !== "***" ? recebido.txid : null)) {
@@ -216,7 +216,7 @@ function VincularDialog({ recebido, onClose, onSuccess }: { recebido: Recebido; 
   return <Dialog open onOpenChange={open => { if (!open && !saving) onClose(); }}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>Vincular Pix de {brl(recebido.valor)}</DialogTitle><DialogDescription>Recebido em {dataHora(recebido.horario)}. Selecione o pagamento correto; o valor sozinho não identifica o cliente.</DialogDescription></DialogHeader>
     <div className="break-all rounded-md bg-muted p-3 font-mono text-xs">{recebido.endToEndId}</div>
     <form className="flex gap-2" onSubmit={event => { event.preventDefault(); setFiltro(busca.trim()); setPagina(1); }}><Input aria-label="Buscar pagamento para vincular" placeholder="Cliente, pedido ou pagamento" value={busca} onChange={event => setBusca(event.target.value)} /><Button disabled={saving} type="submit">Buscar</Button></form>
-    <p className="text-xs text-muted-foreground">Pagamentos Pix pendentes com o mesmo valor, de qualquer data.</p>
+    <p className="text-xs text-muted-foreground">Pagamentos Pix pendentes com o mesmo valor, priorizando a data do pedido mais próxima do Pix.</p>
     {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
     <div className="max-h-64 space-y-2 overflow-y-auto">
       {loading ? <p className="p-4 text-center text-sm">Buscando pagamentos…</p> : !erro && !candidatos.length ? <p className="p-4 text-sm">Nenhum pagamento pendente desse valor. Confira o pedido e a forma de pagamento.</p> : candidatos.map(p => <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 ${selecionado?.id === p.id ? "border-primary bg-primary/5" : ""}`}><input type="radio" name="pagamento" disabled={saving} checked={selecionado?.id === p.id} onChange={() => setSelecionado(p)} /><span className="text-sm"><strong>Pedido #{p.pedidoId} · {p.pedido.cliente.nome}</strong><br />Pagamento #{p.id} · {brl(p.valor)} · {dataHora(p.createdAt)}</span></label>)}

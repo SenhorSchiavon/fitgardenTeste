@@ -146,6 +146,9 @@ export default function PedidosAberto() {
   const [pedidosAberto, setPedidosAberto] = useState<PedidoPendenteRow[]>([]);
   const [pedidosPendentesCalendario, setPedidosPendentesCalendario] = useState<PedidoPendenteRow[]>([]);
   const [pagamentosConciliar, setPagamentosConciliar] = useState<PedidoPendenteRow[]>([]);
+  const [conferenciaSelecionada, setConferenciaSelecionada] = useState<PedidoPendenteRow | null>(null);
+  const [valorConferido, setValorConferido] = useState("");
+  const [salvandoConferencia, setSalvandoConferencia] = useState(false);
   const [planosNaoPagos, setPlanosNaoPagos] = useState<any[]>([]);
   const [dataFiltro, setDataFiltro] = useState(() => toISODateOnly(new Date()));
   const [calendarioOpen, setCalendarioOpen] = useState(false);
@@ -202,14 +205,15 @@ export default function PedidosAberto() {
           Number(pagamento.consumoUnidades || 0) === 0 &&
           Number(pagamento.consumoEntregas || 0) === 0 &&
           Number(pagamento.consumoAdicionais || 0) === 0 &&
-          Number(pagamento.valor || 0) > 0,
+          Number(pagamento.valor || 0) > 0 && pagamento.status === "PENDENTE",
         );
         const dataEntrega = pagamentoCompra?.pedido?.agendamento?.data || null;
         return {
           ...plano,
           pagamentoCompra,
-          dataReferencia: dataEntrega || plano.createdAt,
-          dataEhEntrega: !!dataEntrega,
+          dataReferencia: plano.createdAt,
+          dataEntrega,
+          dataEhEntrega: false,
         };
       })
       .filter((plano) => plano.dataReferencia && toISODateOnly(new Date(plano.dataReferencia)) === dataFiltro);
@@ -431,9 +435,8 @@ export default function PedidosAberto() {
       return;
     }
 
-    await conciliarPagamento(pedido.pagamentoId, true);
-    await load(dataFiltro);
-    toast.success("Pagamento conciliado");
+    setValorConferido("");
+    setConferenciaSelecionada(pedido);
   };
 
   const handleDesconciliarPagamento = async (pedido: PedidoPendenteRow) => {
@@ -970,8 +973,12 @@ export default function PedidosAberto() {
                               <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100">Plano pendente</Badge>
                             </div>
                             <div className="text-sm text-muted-foreground">{nomePlano}{gramas}</div>
+                            <div className="text-sm text-muted-foreground">Pagamento: {formatFormaPagamento(plano.pagamentoCompra?.forma || "A_DEFINIR")}</div>
+                            <div className="text-sm text-muted-foreground">{(plano.pagamentoCompra?.pedido?.agendamento?.retiradoEm || plano.pagamentoCompra?.pedido?.retiradoEm)
+                              ? `Retirado em ${formatarRetirada(plano.pagamentoCompra?.pedido?.agendamento?.retiradoEm || plano.pagamentoCompra?.pedido?.retiradoEm)}`
+                              : "Retirada sem registro"}</div>
                             <div className="text-sm text-muted-foreground">
-                              {telefone || "Sem telefone"} • {plano.dataEhEntrega ? "Entrega" : "Cadastro"}: {plano.dataReferencia ? new Date(plano.dataReferencia).toLocaleDateString("pt-BR") : ""}
+                              {telefone || "Sem telefone"} • Compra: {plano.dataReferencia ? new Date(plano.dataReferencia).toLocaleDateString("pt-BR") : ""}
                               {qtdTaxas > 0 ? ` • ${qtdTaxas} taxa${qtdTaxas === 1 ? "" : "s"} de entrega` : ""}
                               {Number(plano.adicionaisComprados || 0) > 0 ? ` • ${plano.adicionaisComprados} adicionais` : ""}
                             </div>
@@ -1228,6 +1235,23 @@ export default function PedidosAberto() {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!conferenciaSelecionada} onOpenChange={(open) => { if (!open && !salvandoConferencia) setConferenciaSelecionada(null); }}>
+        <DialogContent><DialogHeader><DialogTitle>Conferir recebimento do pedido {conferenciaSelecionada?.numeroPedido}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">O recebimento já foi registrado. Esta etapa apenas confere o valor no comprovante ou extrato, sem dar outra baixa.</p>
+          <Label htmlFor="valor-conferido">Valor recebido no comprovante (R$)</Label>
+          <Input id="valor-conferido" inputMode="decimal" value={valorConferido} onChange={event => setValorConferido(event.target.value)} placeholder="Ex.: 199,00" />
+          <Button disabled={salvandoConferencia || !valorConferido.trim()} onClick={async () => {
+            const valor = Number(valorConferido.replace(",", "."));
+            if (!conferenciaSelecionada?.pagamentoId || !Number.isFinite(valor) || valor < 0) { toast.error("Informe um valor válido"); return; }
+            setSalvandoConferencia(true);
+            try {
+              await conciliarPagamento(conferenciaSelecionada.pagamentoId, true, valor);
+              setConferenciaSelecionada(null); await load(dataFiltro); toast.success("Conferência registrada");
+            } catch { /* O hook apresenta a divergência retornada pela API. */ }
+            finally { setSalvandoConferencia(false); }
+          }}>{salvandoConferencia ? "Conferindo…" : "Confirmar conferência"}</Button>
         </DialogContent>
       </Dialog>
     </div>

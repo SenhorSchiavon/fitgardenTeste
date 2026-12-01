@@ -486,7 +486,7 @@ export function useAgendamentos(options?: { baseUrl?: string }) {
     [baseUrl, showError],
   );
   const conciliarPagamento = useCallback(
-    async (pagamentoId: number, conciliado: boolean = true) => {
+    async (pagamentoId: number, conciliado: boolean = true, valorConferido?: number) => {
       setLoading(true);
       setError("");
       try {
@@ -498,7 +498,7 @@ export function useAgendamentos(options?: { baseUrl?: string }) {
           conciliado: boolean;
         }>(`${baseUrl}/pagamentos/${pagamentoId}/conciliar`, {
           method: "POST",
-          body: JSON.stringify({ conciliado }),
+          body: JSON.stringify({ conciliado, valorConferido }),
         });
       } catch (e: any) {
         const msg = e?.message || "Erro ao conciliar pagamento";
