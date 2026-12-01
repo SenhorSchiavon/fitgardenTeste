@@ -58,6 +58,7 @@ export type PedidoPendenteRow = {
     voucherId?: number | null;
     voucherCodigo?: string | null;
     grupoPedido?: string | null;
+    incluirRateioEntrega?: boolean;
     voucher?: { id: number; codigo: string } | null;
     planoClienteId?: number | null;
     consumoUnidades?: number | null;
@@ -112,6 +113,7 @@ export type AgendamentoItemInput = {
 
   destinatarioNome?: string;
   grupoPedido?: string;
+  incluirRateioEntrega?: boolean;
   observacaoItem?: string;
 
   opcaoId?: number | null;
@@ -622,6 +624,7 @@ export function useAgendamentos(options?: { baseUrl?: string }) {
 
             destinatarioNome: it.destinatarioNome?.trim() || undefined,
             grupoPedido: it.grupoPedido?.trim() || undefined,
+            incluirRateioEntrega: it.incluirRateioEntrega !== false,
             observacaoItem: it.observacaoItem?.trim() || undefined,
 
             opcaoId: it.opcaoId != null ? Number(it.opcaoId) : null,
@@ -717,6 +720,7 @@ export function useAgendamentos(options?: { baseUrl?: string }) {
 
             destinatarioNome: it.destinatarioNome?.trim() || undefined,
             grupoPedido: it.grupoPedido?.trim() || undefined,
+            incluirRateioEntrega: it.incluirRateioEntrega !== false,
             observacaoItem: it.observacaoItem?.trim() || undefined,
 
             opcaoId: it.opcaoId != null && it.opcaoId !== "" ? Number(it.opcaoId) : null,

@@ -1,5 +1,7 @@
 "use client";
 
+import { ratearEntregaPorPedido } from "@/lib/rateio-entrega";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -149,6 +151,7 @@ type Agendamento = {
   itens: {
     id?: string;
     groupId?: string;
+    incluirRateioEntrega?: boolean;
     tipoItem?: string;
     salgadoId?: string;
     nome: string;
@@ -684,7 +687,7 @@ export default function Agendamentos() {
     const horarioFormatado = faixaHorario.includes("-")
       ? faixaHorario.split("-").map((parte) => parte.trim()).filter(Boolean).join(" às ")
       : faixaHorario;
-    const grupos = new Map<string, { titulo: string; grupoPedido: string; linhas: string[]; totalMarmitas: number; subtotal: number; basePersonalizadas: number }>();
+    const grupos = new Map<string, { titulo: string; grupoPedido: string; linhas: string[]; totalMarmitas: number; subtotal: number; basePersonalizadas: number; incluirRateioEntrega: boolean }>();
     agendamento.itens.forEach((item) => {
       const personalizada = item.tipoItem === "PERSONALIZADA";
       const detalhes = personalizada
@@ -738,7 +741,8 @@ export default function Agendamentos() {
         .filter(Boolean)
         .join(" - ");
       const chaveGrupo = item.groupId || item.id || grupo;
-      const dadosGrupo = grupos.get(chaveGrupo) || { titulo: grupo, grupoPedido: String(chaveGrupo), linhas: [], totalMarmitas: 0, subtotal: 0, basePersonalizadas: 0 };
+      const dadosGrupo = grupos.get(chaveGrupo) || { titulo: grupo, grupoPedido: String(chaveGrupo), linhas: [], totalMarmitas: 0, subtotal: 0, basePersonalizadas: 0, incluirRateioEntrega: true };
+      dadosGrupo.incluirRateioEntrega = dadosGrupo.incluirRateioEntrega && item.incluirRateioEntrega !== false;
       dadosGrupo.linhas.push(`    ${item.quantidade}x ${descricaoComArroz}`.toUpperCase());
       substituicoes.forEach((substituicao) => dadosGrupo.linhas.push(`      ↳ ${substituicao}`.toUpperCase()));
       dadosGrupo.subtotal += Number(item.valor || 0);
@@ -797,15 +801,10 @@ export default function Agendamentos() {
       descontosVolumePorGrupo.set(chave, descontoGrupo);
     });
     const totalTaxaMensagemCentavos = Math.round(Number(agendamento.valorTaxa || 0) * 100);
-    const taxaBaseMensagemCentavos = gruposMensagem.length > 0
-      ? Math.floor(totalTaxaMensagemCentavos / gruposMensagem.length)
-      : 0;
-    const taxaRestoMensagemCentavos = gruposMensagem.length > 0
-      ? totalTaxaMensagemCentavos % gruposMensagem.length
-      : 0;
-    const taxasMensagemPorGrupo = gruposMensagem.map((_, indice) =>
-      (taxaBaseMensagemCentavos + (indice < taxaRestoMensagemCentavos ? 1 : 0)) / 100,
-    );
+    const taxasMensagem = ratearEntregaPorPedido(totalTaxaMensagemCentavos / 100, gruposMensagem.map(([id, grupo]) => ({
+      id, incluirRateioEntrega: grupo.incluirRateioEntrega, voucher: voucherPorGrupo.has(grupo.grupoPedido),
+    })));
+    const taxasMensagemPorGrupo = gruposMensagem.map(([id]) => taxasMensagem.get(id) || 0);
     const itens = gruposMensagem
       .flatMap(([chave, dados], indice) => {
         const subtotalComDesconto = Math.max(0, Number(dados.subtotal || 0) - Number(descontosVolumePorGrupo.get(chave) || 0));
@@ -1239,6 +1238,7 @@ export default function Agendamentos() {
         return {
           id: String(it.id),
           groupId: String(it.grupoPedido || `item:${it.id}`),
+          incluirRateioEntrega: it.incluirRateioEntrega !== false,
           tipoItem: it.tipoItem,
           salgadoId: it.salgadoId != null ? String(it.salgadoId) : undefined,
           congeladaId: it.congeladaId != null ? String(it.congeladaId) : undefined,
@@ -2977,6 +2977,7 @@ export default function Agendamentos() {
                 tipoItem: it.tipoItem,
                 destinatarioNome: it.destinatarioNome,
                 grupoPedido: it.grupoPedido,
+                incluirRateioEntrega: it.incluirRateioEntrega !== false,
                 tamanhoId: it.tamanhoId ? Number(it.tamanhoId) : null,
                 salgadoId: it.salgadoId ? Number(it.salgadoId) : null,
                 congeladaId: it.congeladaId ? Number(it.congeladaId) : null,
@@ -3079,6 +3080,7 @@ export default function Agendamentos() {
                 tipoItem: it.tipoItem,
                 destinatarioNome: it.destinatarioNome,
                 grupoPedido: it.grupoPedido,
+                incluirRateioEntrega: it.incluirRateioEntrega !== false,
                 tamanhoId: it.tamanhoId ? Number(it.tamanhoId) : null,
                 salgadoId: it.salgadoId ? Number(it.salgadoId) : null,
                 congeladaId: it.congeladaId ? Number(it.congeladaId) : null,

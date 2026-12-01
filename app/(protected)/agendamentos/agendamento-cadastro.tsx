@@ -1,5 +1,7 @@
 "use client";
 
+import { ratearEntregaPorPedido } from "@/lib/rateio-entrega";
+
 import { grupoSalgadoBlackFriday, ratearTotalBlackFriday, resolverSalgadosBlackFriday } from "@/lib/black-friday-salgados";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ptBR } from "date-fns/locale";
@@ -216,6 +218,7 @@ type NovoPedidoItem = {
   feijaoGramas?: number;
   complementoGramas?: number;
   groupId?: string;
+  incluirRateioEntrega?: boolean;
   usarPlano?: boolean;
   voucher?: boolean;
 };
@@ -997,6 +1000,7 @@ export function NovoAgendamentoNovoLayout({
         return ({
         id: it.id ? String(it.id) : uid(),
         groupId: String(it.grupoPedido || grupoPedidoPublico || `item:${it.id || uid()}`),
+        incluirRateioEntrega: it.incluirRateioEntrega !== false,
         tipoItem: it.tipoItem || (it.congeladaId || it.congelada ? "CONGELADA" : it.salgadoId || it.salgado ? "SALGADO" : it.opcaoId || it.opcao ? "PADRAO" : "PERSONALIZADA"),
         destinatarioNome: it.destinatarioNome || "",
         tamanhoId: String(it.tamanhoId || ""),
@@ -1938,6 +1942,7 @@ export function NovoAgendamentoNovoLayout({
         label: `Pedido #${index + 1}`,
         nome: itemReferencia ? getDestinatarioItem(itemReferencia) : "-",
         subtotal: subtotalMarmitas - descontoGrupo + subtotalSalgados,
+        incluirRateioEntrega: grupo.every((item) => item.incluirRateioEntrega !== false),
         detalhesAlteracoes,
       };
     });
@@ -2009,16 +2014,10 @@ export function NovoAgendamentoNovoLayout({
   const valorTotalFinalResumo = Math.max(0, valorBaseCupomResumo - valorDescontoCupomResumo - creditoAplicado);
   const pedidoCobertoPeloVoucherResumo = (pedido: { id: string }) =>
     isVoucherForma(formaPagamento) && voucherGruposPedido.includes(String(pedido.id));
-  const pedidosQuePagamTaxaResumo = resumoPedidos.filter((pedido) => !pedidoCobertoPeloVoucherResumo(pedido));
-  const divisorTaxaEntregaResumo = isVoucherForma(formaPagamento) && pedidosQuePagamTaxaResumo.length > 0
-    ? pedidosQuePagamTaxaResumo.length
-    : resumoPedidos.length;
-  const getValorTaxaPedidoResumo = (pedido: { id: string }) =>
-    resumoPedidos.length > 0 &&
-    valorTaxaEntregaResumo > 0 &&
-    (!isVoucherForma(formaPagamento) || !pedidoCobertoPeloVoucherResumo(pedido) || pedidosQuePagamTaxaResumo.length === 0)
-      ? valorTaxaEntregaResumo / Math.max(1, divisorTaxaEntregaResumo)
-      : 0;
+  const taxasPorPedidoResumo = ratearEntregaPorPedido(valorTaxaEntregaResumo, resumoPedidos.map((pedido) => ({
+    id: String(pedido.id), incluirRateioEntrega: pedido.incluirRateioEntrega, voucher: pedidoCobertoPeloVoucherResumo(pedido),
+  })));
+  const getValorTaxaPedidoResumo = (pedido: { id: string }) => taxasPorPedidoResumo.get(String(pedido.id)) || 0;
 
   function resetForm() {
     setClienteId("");
@@ -3426,6 +3425,10 @@ export function NovoAgendamentoNovoLayout({
       return;
     }
 
+    if (valorTaxaEntregaResumo > 0 && taxasPorPedidoResumo.size === 0) {
+      toast.error("Selecione ao menos um pedido para o rateio da entrega.");
+      return;
+    }
     const payload: any = {
       orcamentoResumo: {
         clienteNome: clienteSelecionado?.nome || dadosClientePedidoImportado?.nome || "Cliente",
@@ -3483,6 +3486,7 @@ export function NovoAgendamentoNovoLayout({
       itens: itensComPrecoBruto.map(it => ({
          ...it,
          grupoPedido: it.groupId || it.id,
+         incluirRateioEntrega: it.incluirRateioEntrega !== false,
          voucher: isVoucherForma(formaPagamentoPayload) && voucherGruposPedido.includes(String(it.groupId || it.id)),
          carboGramas: Number(it.carboGramas || 0),
          proteinaGramas: Number(it.proteinaGramas || 0),
@@ -4106,6 +4110,18 @@ export function NovoAgendamentoNovoLayout({
                                         Desutilizar plano
                                       </Button>
                                     </>
+                                  )}
+                                  {ehEntrega && (
+                                    <label className="flex cursor-pointer items-center gap-2 rounded-full border px-2 py-1 text-xs" onClick={(event) => event.stopPropagation()}>
+                                      <Checkbox
+                                        checked={grupo.every((item) => item.incluirRateioEntrega !== false)}
+                                        onCheckedChange={(checked) => setItens((atuais) => atuais.map((item) =>
+                                          String(item.groupId || item.id) === String(groupId)
+                                            ? { ...item, incluirRateioEntrega: checked === true } : item,
+                                        ))}
+                                      />
+                                      Incluir no rateio da entrega
+                                    </label>
                                   )}
                                   {isVoucherForma(formaPagamento) && (
                                     <label
