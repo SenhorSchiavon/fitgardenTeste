@@ -58,6 +58,7 @@ import {
 } from "@/components/ui/popover";
 import { usePlanosCliente } from "@/hooks/usePlanosCliente";
 import { formatarRetirada } from "@/components/retirada-agendamento";
+import { referenciaPlanoPendente } from "@/lib/plano-pendente-data";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333";
 
@@ -200,22 +201,7 @@ export default function PedidosAberto() {
 
   const planosNaoPagosDoDia = useMemo(() => {
     return planosNaoPagos
-      .map((plano) => {
-        const pagamentoCompra = (plano.pagamentos || []).find((pagamento: any) =>
-          Number(pagamento.consumoUnidades || 0) === 0 &&
-          Number(pagamento.consumoEntregas || 0) === 0 &&
-          Number(pagamento.consumoAdicionais || 0) === 0 &&
-          Number(pagamento.valor || 0) > 0 && pagamento.status === "PENDENTE",
-        );
-        const dataEntrega = pagamentoCompra?.pedido?.agendamento?.data || null;
-        return {
-          ...plano,
-          pagamentoCompra,
-          dataReferencia: plano.createdAt,
-          dataEntrega,
-          dataEhEntrega: false,
-        };
-      })
+      .map((plano) => referenciaPlanoPendente(plano))
       .filter((plano) => plano.dataReferencia && toISODateOnly(new Date(plano.dataReferencia)) === dataFiltro);
   }, [planosNaoPagos, dataFiltro]);
 
@@ -263,13 +249,7 @@ export default function PedidosAberto() {
       if (pedido.data) datas.add(toISODateOnly(new Date(pedido.data)));
     });
     planosNaoPagos.forEach((plano) => {
-      const pagamentoCompra = (plano.pagamentos || []).find((pagamento: any) =>
-        Number(pagamento.consumoUnidades || 0) === 0 &&
-        Number(pagamento.consumoEntregas || 0) === 0 &&
-        Number(pagamento.consumoAdicionais || 0) === 0 &&
-        Number(pagamento.valor || 0) > 0,
-      );
-      const dataReferencia = pagamentoCompra?.pedido?.agendamento?.data || plano.createdAt;
+      const { dataReferencia } = referenciaPlanoPendente(plano);
       if (dataReferencia) datas.add(toISODateOnly(new Date(dataReferencia)));
     });
     return datas;
@@ -978,7 +958,7 @@ export default function PedidosAberto() {
                               ? `Retirado em ${formatarRetirada(plano.pagamentoCompra?.pedido?.agendamento?.retiradoEm || plano.pagamentoCompra?.pedido?.retiradoEm)}`
                               : "Retirada sem registro"}</div>
                             <div className="text-sm text-muted-foreground">
-                              {telefone || "Sem telefone"} • Compra: {plano.dataReferencia ? new Date(plano.dataReferencia).toLocaleDateString("pt-BR") : ""}
+                              {telefone || "Sem telefone"} • {plano.dataEhEntrega ? "Entrega" : "Compra"}: {plano.dataReferencia ? new Date(plano.dataReferencia).toLocaleDateString("pt-BR") : ""}
                               {qtdTaxas > 0 ? ` • ${qtdTaxas} taxa${qtdTaxas === 1 ? "" : "s"} de entrega` : ""}
                               {Number(plano.adicionaisComprados || 0) > 0 ? ` • ${plano.adicionaisComprados} adicionais` : ""}
                             </div>
