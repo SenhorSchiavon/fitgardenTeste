@@ -441,13 +441,13 @@ export default function CardapioDaSemanaPage() {
                 {tamanhoSelecionado === "PERSONALIZADO" && (
                   <div className="rounded-2xl border border-[#e9d8c8] bg-[#fff7f2] p-4">
                     <h2 className="text-sm font-black uppercase tracking-wide text-[#b85b36]">Personalizado</h2>
-                    <ReferenciaPersonalizado />
                     <div className="mt-3 grid gap-4 md:grid-cols-4">
                       {renderGramasInput("Carbo", "carboGramas")}
                       {renderGramasInput("Proteína", "proteinaGramas")}
                       {renderGramasInput("Feijão", "feijaoGramas")}
                       {renderGramasInput("Legumes", "legumeGramas")}
                     </div>
+                    <ReferenciaPersonalizado gramaturas={personalizada} quantidade={Object.values(itensPedido).reduce((total, quantidade) => total + quantidade, 0)} />
                   </div>
                 )}
               </div>

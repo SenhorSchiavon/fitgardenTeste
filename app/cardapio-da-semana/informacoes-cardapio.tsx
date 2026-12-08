@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
@@ -86,36 +86,46 @@ export function InformacoesCardapio() {
   );
 }
 
-export function ReferenciaPersonalizado() {
-  const [peso, setPeso] = useState("");
-  const indice = PESAGENS.findIndex((pesagem) => pesagem === peso);
-  const ordemReferencia = [PRICING_TABLE[3], ...PRICING_TABLE.slice(0, 3)];
+type Gramaturas = { carboGramas: string; proteinaGramas: string; feijaoGramas: string; legumeGramas: string };
+type Preco = { quantidade: number; valorUnitario: number; valorTotal: number };
+type Orcamento = { faixas: Preco[]; atual: Preco };
 
-  return (
-    <div className="mt-3 space-y-2">
-      <label className="block text-sm font-semibold" htmlFor="pesagem-referencia">Pesagem de referência</label>
-      <select
-        id="pesagem-referencia"
-        className="h-11 w-full rounded-xl border border-[#d8cbbd] bg-[#fffdf8] px-3 text-sm sm:w-auto"
-        value={peso}
-        onChange={(event) => setPeso(event.target.value)}
-      >
-        <option value="" disabled>Selecionar</option>
-        {PESAGENS.map((pesagem) => <option key={pesagem}>{pesagem}</option>)}
-      </select>
-      <div aria-live="polite">
-        {indice >= 0 && (
-          <section className="space-y-2 rounded-xl border border-[#e9d8c8] bg-[#fffdf8] p-3">
-            <h3 className="text-sm font-bold">Tabela de valores de referência (Montagem Padrão - {peso})</h3>
-            <Valores linhas={ordemReferencia.map(({ referencia, valores }) => [
-              referencia, valores[indice], referencia === "Avulso" ? "/un" : undefined,
-            ])} />
-            <p className="text-xs leading-relaxed text-[#47625d]">
-              ⚠️ Valores base para referência. Adições ou alterações de itens (ex.: inclusão de feijão ou aumento de proteína) alteram o valor final, que será orçado e confirmado pelo WhatsApp.
-            </p>
-          </section>
-        )}
-      </div>
-    </div>
-  );
+export function ReferenciaPersonalizado({ gramaturas, quantidade }: { gramaturas: Gramaturas; quantidade: number }) {
+  const [resultado, setResultado] = useState<{ chave: string; dados?: Orcamento; erro?: string } | null>(null);
+  const carboGramas = Number(gramaturas.carboGramas || 0);
+  const proteinaGramas = Number(gramaturas.proteinaGramas || 0);
+  const feijaoGramas = Number(gramaturas.feijaoGramas || 0);
+  const legumeGramas = Number(gramaturas.legumeGramas || 0);
+  const peso = carboGramas + proteinaGramas + feijaoGramas + legumeGramas;
+  const chave = JSON.stringify({ carboGramas, proteinaGramas, feijaoGramas, legumeGramas, quantidade });
+  useEffect(() => {
+    if (!peso) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3333/api").replace(/\/+$/, "");
+        const resposta = await fetch(base + "/public/personalizada/orcamento", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: chave, signal: controller.signal,
+        });
+        const dados = await resposta.json();
+        if (!resposta.ok) throw new Error(dados.message || "Não foi possível calcular os valores.");
+        if (!controller.signal.aborted) setResultado({ chave, dados });
+      } catch (error) {
+        if (!controller.signal.aborted) setResultado({ chave, erro: error instanceof Error ? error.message : "Não foi possível calcular os valores." });
+      }
+    }, 300);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [chave, peso]);
+  const atual = resultado?.chave === chave ? resultado : null;
+  return <section className="mt-3 space-y-2 rounded-xl border border-[#e9d8c8] bg-[#fffdf8] p-3" aria-live="polite" aria-atomic="true">
+    <h3 className="text-sm font-bold">Valores da sua personalizada{peso > 0 ? " · " + peso + "g" : ""}</h3>
+    {!peso ? <p className="text-sm text-[#47625d]">Preencha as gramaturas para calcular o preço por unidade.</p>
+      : !atual ? <p role="status" className="text-sm text-[#47625d]">Calculando valores…</p>
+      : atual.erro ? <p role="alert" className="text-sm text-[#b85b36]">{atual.erro}</p>
+      : atual.dados && <>
+        <Valores linhas={atual.dados.faixas.map(faixa => [faixa.quantidade === 1 ? "Avulso" : "A partir de " + faixa.quantidade + " unidades", faixa.valorUnitario, "/un"])} />
+        {quantidade > 0 && <p className="text-sm font-semibold">Seu pedido: {quantidade} marmita(s) · {reais.format(atual.dados.atual.valorUnitario)}/un · Total {reais.format(atual.dados.atual.valorTotal)}</p>}
+        <p className="text-xs text-[#47625d]">Valores conforme as gramaturas informadas, sem entrega ou adicionais das opções. A confirmação do pedido é feita pelo WhatsApp.</p>
+      </>}
+  </section>;
 }
