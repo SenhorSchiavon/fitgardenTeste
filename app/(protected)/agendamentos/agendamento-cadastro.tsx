@@ -3304,7 +3304,7 @@ export function NovoAgendamentoNovoLayout({
       });
       return;
     }
-    if (isPastLocalDay(data)) {
+    if (!initialData && isPastLocalDay(data)) {
       toast.error("Data inválida", {
         description: "Não é possível finalizar agendamento para uma data anterior a hoje.",
       });
@@ -4430,7 +4430,7 @@ export function NovoAgendamentoNovoLayout({
                         mode="single"
                         selected={data}
                         onSelect={setData}
-                        disabled={(day) => isPastLocalDay(day) || isFeriadoOperacional(day, feriados)}
+                        disabled={(day) => (!initialData && isPastLocalDay(day)) || isFeriadoOperacional(day, feriados)}
                         locale={ptBR}
                       />
                     </div>
@@ -4449,7 +4449,7 @@ export function NovoAgendamentoNovoLayout({
                           mode="single"
                           selected={dataEntregaCongelada}
                           onSelect={setDataEntregaCongelada}
-                          disabled={(day) => isPastLocalDay(day) || isFeriadoOperacional(day, feriados)}
+                          disabled={(day) => (!initialData && isPastLocalDay(day)) || isFeriadoOperacional(day, feriados)}
                           locale={ptBR}
                         />
                       </div>
