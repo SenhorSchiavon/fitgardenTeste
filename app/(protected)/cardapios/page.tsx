@@ -335,7 +335,7 @@ export default function CardapiosPage() {
             O cardápio do site pode ser diferente do utilizado nas rotas e relatórios. Toda segunda-feira, o publicado passa automaticamente a ser o cardápio em produção.
           </p>
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+        <CardContent className="grid gap-4 md:grid-cols-2 md:items-end">
           <div className="space-y-2">
             <Label className="flex items-center gap-2"><Globe2 className="h-4 w-4" /> Publicado no site</Label>
             <Select
@@ -364,31 +364,49 @@ export default function CardapiosPage() {
             </Select>
           </div>
 
-          <Button
-            type="button"
-            variant={configuracaoOperacional?.publicoPausado ? "default" : "destructive"}
-            onClick={() => saveConfiguracaoOperacional({ publicoPausado: !configuracaoOperacional?.publicoPausado })}
-            disabled={saving || !configuracaoOperacional}
-          >
-            {configuracaoOperacional?.publicoPausado ? (
-              <><PlayCircle className="mr-2 h-4 w-4" /> Liberar semanal</>
-            ) : (
-              <><PauseCircle className="mr-2 h-4 w-4" /> Pausar semanal</>
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant={configuracaoOperacional?.congeladasPausado ? "default" : "destructive"}
-            onClick={() => saveConfiguracaoOperacional({ congeladasPausado: !configuracaoOperacional?.congeladasPausado })}
-            disabled={saving || !configuracaoOperacional}
-          >
-            {configuracaoOperacional?.congeladasPausado ? (
-              <><PlayCircle className="mr-2 h-4 w-4" /> Liberar congelados</>
-            ) : (
-              <><PauseCircle className="mr-2 h-4 w-4" /> Pausar congelados</>
-            )}
-          </Button>
-          <label className="flex items-center gap-3 rounded-lg border p-3 md:col-span-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-semibold">Cardápio semanal</p>
+              <p className={configuracaoOperacional ? (configuracaoOperacional.publicoPausado ? "text-xs text-amber-700" : "text-xs text-emerald-700") : "text-xs text-muted-foreground"}>
+                {!configuracaoOperacional ? "Carregando…" : configuracaoOperacional.publicoPausado ? "Pausado para clientes" : "Disponível para pedidos"}
+              </p>
+            </div>
+            <Button
+              type="button"
+              className="shrink-0"
+              variant={configuracaoOperacional?.publicoPausado ? "default" : "outline"}
+              onClick={() => saveConfiguracaoOperacional({ publicoPausado: !configuracaoOperacional?.publicoPausado })}
+              disabled={saving || !configuracaoOperacional}
+            >
+              {configuracaoOperacional?.publicoPausado ? (
+                <><PlayCircle className="mr-2 h-4 w-4" /> Liberar</>
+              ) : (
+                <><PauseCircle className="mr-2 h-4 w-4" /> Pausar</>
+              )}
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-semibold">Cardápio de congelados</p>
+              <p className={configuracaoOperacional ? (configuracaoOperacional.congeladasPausado ? "text-xs text-amber-700" : "text-xs text-emerald-700") : "text-xs text-muted-foreground"}>
+                {!configuracaoOperacional ? "Carregando…" : configuracaoOperacional.congeladasPausado ? "Pausado para clientes" : "Disponível para pedidos"}
+              </p>
+            </div>
+            <Button
+              type="button"
+              className="shrink-0"
+              variant={configuracaoOperacional?.congeladasPausado ? "default" : "outline"}
+              onClick={() => saveConfiguracaoOperacional({ congeladasPausado: !configuracaoOperacional?.congeladasPausado })}
+              disabled={saving || !configuracaoOperacional}
+            >
+              {configuracaoOperacional?.congeladasPausado ? (
+                <><PlayCircle className="mr-2 h-4 w-4" /> Liberar</>
+              ) : (
+                <><PauseCircle className="mr-2 h-4 w-4" /> Pausar</>
+              )}
+            </Button>
+          </div>
+          <label className="flex items-center gap-3 rounded-lg border p-3 md:col-span-2">
             <input
               type="checkbox"
               className="size-5 accent-emerald-700"
