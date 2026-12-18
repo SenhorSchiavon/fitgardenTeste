@@ -371,9 +371,21 @@ export default function CardapiosPage() {
             disabled={saving || !configuracaoOperacional}
           >
             {configuracaoOperacional?.publicoPausado ? (
-              <><PlayCircle className="mr-2 h-4 w-4" /> Liberar site</>
+              <><PlayCircle className="mr-2 h-4 w-4" /> Liberar semanal</>
             ) : (
-              <><PauseCircle className="mr-2 h-4 w-4" /> Pausar site</>
+              <><PauseCircle className="mr-2 h-4 w-4" /> Pausar semanal</>
+            )}
+          </Button>
+          <Button
+            type="button"
+            variant={configuracaoOperacional?.congeladasPausado ? "default" : "destructive"}
+            onClick={() => saveConfiguracaoOperacional({ congeladasPausado: !configuracaoOperacional?.congeladasPausado })}
+            disabled={saving || !configuracaoOperacional}
+          >
+            {configuracaoOperacional?.congeladasPausado ? (
+              <><PlayCircle className="mr-2 h-4 w-4" /> Liberar congelados</>
+            ) : (
+              <><PauseCircle className="mr-2 h-4 w-4" /> Pausar congelados</>
             )}
           </Button>
           <label className="flex items-center gap-3 rounded-lg border p-3 md:col-span-3">

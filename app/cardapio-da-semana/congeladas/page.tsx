@@ -54,7 +54,7 @@ export default function CardapioCongeladasPage() {
 
   const carregarCongeladas = useCallback(async () => {
     const destino = new URLSearchParams(window.location.search).get("destino");
-    const path = destino === "alternativo" ? "/public/cardapio-semana?destino=alternativo" : "/public/cardapio-semana";
+    const path = destino === "alternativo" ? "/public/cardapio-semana?tipoPedido=CONGELADAS&destino=alternativo" : "/public/cardapio-semana?tipoPedido=CONGELADAS";
 
     const res = await fetch(apiUrl(path), {
       cache: "no-store",
